@@ -109,7 +109,7 @@ Print Farm answers three of the routes every Pocket app can offer (`docs/capabil
 
 There is no `POST /pocket/capture`: a job needs a model and its file, a print a printer, so a quick line cannot become either.
 
-`GET /pocket/records` (`pocket:records`, for Pocket Insights): every printer, spool, queue job and print of the person, cut down to listed fields only (names, models, materials and colours, statuses and why a print failed, dates, seconds, grams, copies, stars, prices and costs in cents with the currency in `meta`, links to other apps). Never notes, file names, slicer settings, photos, printer addresses or keys. The allowlist is in `meta.fields`; that scope opens nothing else, and `move:export` does not open this route.
+`GET /pocket/records` (`pocket:records`, for Pocket Insights): every printer, spool, queue job and print of the person, cut down to listed fields only (names, models, materials and colours, statuses and why a print failed, dates, seconds, grams, copies, stars, prices and costs in cents with their currency, links to other apps). Never notes, file names, slicer settings, photos, printer addresses or keys. The allowlist is in `meta.fields`; that scope opens nothing else, and `move:export` does not open this route.
 
 ## Events (Pocket Core)
 

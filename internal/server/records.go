@@ -22,13 +22,13 @@ var recordKinds = []struct {
 	kind   string
 	fields []string
 }{
-	{"printer", []string{"id", "name", "model", "kind", "price", "bought_on", "archived", "home_ref", "created_at"}},
-	{"spool", []string{"id", "filament_id", "brand", "material", "name", "color", "initial_g", "used_g", "left_g", "price", "bought_on", "opened_on",
+	{"printer", []string{"id", "name", "model", "kind", "price", "currency", "bought_on", "archived", "home_ref", "created_at"}},
+	{"spool", []string{"id", "filament_id", "brand", "material", "name", "color", "initial_g", "used_g", "left_g", "price", "currency", "bought_on", "opened_on",
 		"archived", "money_ref", "inventory_ref", "created_at"}},
 	{"job", []string{"id", "title", "model_id", "model_name", "printer_id", "printer", "material", "quantity", "done_count", "status", "due_on", "for_whom",
-		"contact_ref", "price", "invoice_ref", "task_ref", "created_at", "finished_at"}},
+		"contact_ref", "price", "currency", "invoice_ref", "task_ref", "created_at", "finished_at"}},
 	{"print", []string{"id", "title", "printer_id", "printer", "job_id", "model_id", "spool_id", "material", "color", "status", "fail_reason", "started_at",
-		"ended_at", "seconds", "grams", "copies", "rating", "filament_cost", "power_cost", "wear_cost", "cost", "inventory_ref", "calendar_ref", "created_at"}},
+		"ended_at", "seconds", "grams", "copies", "rating", "filament_cost", "power_cost", "wear_cost", "cost", "currency", "inventory_ref", "calendar_ref", "created_at"}},
 }
 
 func (s *Server) records() *core.Records {
@@ -39,31 +39,59 @@ func (s *Server) records() *core.Records {
 		}
 		return out
 	}
+	// every priced record carries the person's currency (amounts are in its cents)
+	currency := func(r *http.Request) string {
+		st, err := s.store.GetSettings(r.Context(), actorID(r.Context()))
+		if err != nil || st.Currency == "" {
+			return "EUR"
+		}
+		return st.Currency
+	}
 	lists := map[string]func(r *http.Request) (map[string]any, error){
 		"printer": func(r *http.Request) (map[string]any, error) {
+			cur := currency(r)
 			l, err := s.store.ListPrinters(r.Context(), actorID(r.Context()), true)
-			return byID(len(l), func(i int) int64 { return l[i].ID }, func(i int) any { return l[i] }), err
+			return byID(len(l), func(i int) int64 { return l[i].ID }, func(i int) any {
+				return struct {
+					store.Printer
+					Currency string `json:"currency"`
+				}{l[i], cur}
+			}), err
 		},
 		"spool": func(r *http.Request) (map[string]any, error) {
+			cur := currency(r)
 			l, err := s.store.ListSpools(r.Context(), actorID(r.Context()), store.SpoolFilter{Archived: true})
-			return byID(len(l), func(i int) int64 { return l[i].ID }, func(i int) any { return l[i] }), err
+			return byID(len(l), func(i int) int64 { return l[i].ID }, func(i int) any {
+				return struct {
+					store.Spool
+					Currency string `json:"currency"`
+				}{l[i], cur}
+			}), err
 		},
 		"job": func(r *http.Request) (map[string]any, error) {
+			cur := currency(r)
 			l, err := s.store.ListJobs(r.Context(), actorID(r.Context()))
-			return byID(len(l), func(i int) int64 { return l[i].ID }, func(i int) any { return l[i] }), err
+			return byID(len(l), func(i int) int64 { return l[i].ID }, func(i int) any {
+				return struct {
+					store.Job
+					Currency string `json:"currency"`
+				}{l[i], cur}
+			}), err
 		},
 		"print": func(r *http.Request) (map[string]any, error) {
+			cur := currency(r)
 			l, _, err := s.store.ListPrints(r.Context(), actorID(r.Context()), store.PrintFilter{Limit: 1000000})
-			return byID(len(l), func(i int) int64 { return l[i].ID }, func(i int) any { return l[i] }), err
+			return byID(len(l), func(i int) int64 { return l[i].ID }, func(i int) any {
+				return struct {
+					store.Print
+					Currency string `json:"currency"`
+				}{l[i], cur}
+			}), err
 		},
 	}
 	rs := &core.Records{Schema: records.Schema,
 		Meta: func(r *http.Request) (map[string]any, error) {
-			st, err := s.store.GetSettings(r.Context(), actorID(r.Context()))
-			if err != nil {
-				return nil, err
-			}
-			return map[string]any{"app": "pocket-printfarm", "version": Version, "exported_at": store.Now(), "currency": st.Currency,
+			return map[string]any{"app": "pocket-printfarm", "version": Version, "exported_at": store.Now(), "currency": currency(r),
 				"money": "minor units (cents) of the currency"}, nil
 		}}
 	for _, k := range recordKinds {
